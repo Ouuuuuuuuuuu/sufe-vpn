@@ -143,6 +143,12 @@ for f in "$STAGE_DIR/bin/openconnect" "$STAGE_DIR"/lib/*.dylib; do
   fi
 done
 
+if strings "$STAGE_DIR/bin/openconnect" | grep -E '/Users/|/opt/anaconda3/' >/dev/null; then
+  echo "Error: build-host path string still present in openconnect binary:" >&2
+  strings "$STAGE_DIR/bin/openconnect" | grep -E '/Users/|/opt/anaconda3/' >&2
+  exit 1
+fi
+
 echo "==> Verifying relocated binary in clean environment ..."
 VERSION_OUT="$(env -i PATH=/usr/bin:/bin "$STAGE_DIR/bin/openconnect" --version)"
 echo "$VERSION_OUT" | head -n 4

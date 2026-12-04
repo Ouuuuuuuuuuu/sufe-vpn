@@ -58,13 +58,14 @@ else
   echo "==> Downloading vpnc-script ..."
   curl -fsSL -o "$VPNC_TARGET" "$VPNC_SCRIPT_URL"
 fi
+head -n 1 "$VPNC_TARGET" | grep -q '^#!/bin/sh' || { echo "Error: invalid vpnc-script" >&2; exit 1; }
 chmod +x "$VPNC_TARGET"
 
 echo "==> Configuring OpenConnect 9.21 ..."
 cd "$SRC_DIR"
 ./configure \
   --prefix="$PREFIX" \
-  --with-vpnc-script="$VPNC_TARGET" \
+  --with-vpnc-script="/etc/vpnc/vpnc-script" \
   --with-gnutls \
   --without-stoken \
   --without-libpcsclite \

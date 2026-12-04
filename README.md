@@ -4,7 +4,7 @@
 
 ## 特性
 
-- **零依赖开箱即用**：预编译 Release 内置修补版 `openconnect` 及全部动态库，同学无需安装 Homebrew 或编译环境。
+- **零依赖开箱即用**：预编译 Release 内置修补版 `openconnect` 及全部动态库，TLS 证书校验直接使用 macOS 系统自带 `/etc/ssl/cert.pem`，同学无需安装 Homebrew 或编译环境。
 - **凭据安全存储**：学号与密码保存在 **macOS 钥匙串（Keychain）** 中，不以明文落盘。
 - **零后台常驻**：连接后仅运行单个 `openconnect` 进程，`vpn off` 后完全退出释放内存。
 - **修复官方 OpenConnect 断连/截断问题**：内含针对上财 Array VPN 大体积 JSON 路由表的缓冲区补丁（[patches/openconnect-9.21-array-large-json.patch](patches/openconnect-9.21-array-large-json.patch)）。
@@ -52,6 +52,12 @@ vpn log                     # 查看最近连接日志 (/tmp/sufe-vpn.log)
 vpn clear                   # 清除钥匙串中保存的账号密码
 vpn version                 # 查看版本与 OpenConnect 协议支持
 ```
+
+## 常见问题
+
+- **提示 `command not found: vpn`**：请执行 `source ~/.zprofile` 或重开一个终端窗口。
+- **连接失败**：运行 `vpn log` 查看详细日志；若主节点异常，可尝试备用节点 `vpn on vpn2`。
+- **忘记或更换密码**：重新运行 `vpn save` 覆盖钥匙串中的凭据即可。
 
 ## 卸载
 
