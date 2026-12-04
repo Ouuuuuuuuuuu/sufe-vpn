@@ -1,0 +1,83 @@
+--- a/array.c
++++ b/array.c
+@@ -535,14 +535,23 @@
+ 			   int (*rq_parser)(struct openconnect_info *vpninfo,
+ 					    json_value *val))
+ {
+-	unsigned char bytes[16384];
++	const size_t buf_size = 512 * 1024;
++	unsigned char *bytes = malloc(buf_size);
++	json_settings settings = { 0 };
++	char json_err[json_error_max];
++	json_value *val = NULL;
++	size_t total = 0;
+ 	int ret;
+ 
++	if (!bytes)
++		return -ENOMEM;
++
+ 	if (vpninfo->dump_http_traffic)
+ 		dump_buf_hex(vpninfo, PRG_DEBUG, '>', req, reqlen);
+ 
+ 	ret = vpninfo->ssl_write(vpninfo, req, reqlen);
+ 	if (ret != reqlen) {
++		free(bytes);
+ 		if (ret >= 0) {
+ 			vpn_progress(vpninfo, PRG_ERR,
+ 				     _("Short write in Array JSON negotiation\n"));
+@@ -551,17 +560,32 @@
+ 		return ret;
+ 	}
+ 
+-	ret = vpninfo->ssl_read(vpninfo, (void *)bytes, sizeof(bytes));
+-	if (ret < 0) {
+-		vpn_progress(vpninfo, PRG_ERR,
+-			     _("Failed to read Array JSON response\n"));
+-		return ret;
++	while (total < buf_size - 1) {
++		ret = vpninfo->ssl_read(vpninfo, (void *)(bytes + total), (int)(buf_size - 1 - total));
++		if (ret <= 0) {
++			if (total == 0 && ret < 0) {
++				free(bytes);
++				vpn_progress(vpninfo, PRG_ERR,
++					     _("Failed to read Array JSON response\n"));
++				return ret;
++			}
++			break;
++		}
++		total += (size_t)ret;
++		bytes[total] = '\0';
++		if (total > 16 && bytes[16] == '{') {
++			memset(&settings, 0, sizeof(settings));
++			val = json_parse_ex(&settings, (json_char *)bytes + 16, total - 16, json_err);
++			if (val)
++				break;
++		}
+ 	}
+ 
+ 	if (vpninfo->dump_http_traffic)
+-		dump_buf_hex(vpninfo, PRG_DEBUG, '<', bytes, ret);
++		dump_buf_hex(vpninfo, PRG_DEBUG, '<', bytes, total);
+ 
+-	if (ret <= 16 || bytes[16] != '{') {
++	if (total <= 16 || bytes[16] != '{') {
++		free(bytes);
+ 		vpn_progress(vpninfo, PRG_ERR,
+ 			     _("Unexpected response to Array JSON request\n"));
+ 		return -EINVAL;
+@@ -569,10 +593,12 @@
+ 
+ 	dump_buf(vpninfo, '<', (char *)bytes + 16);
+ 
+-	json_settings settings = { 0 };
+-	char json_err[json_error_max];
++	if (!val) {
++		memset(&settings, 0, sizeof(settings));
++		val = json_parse_ex(&settings, (json_char *)bytes + 16, total - 16, json_err);
++	}
++	free(bytes);
+ 
+-	json_value *val = json_parse_ex(&settings, (json_char *)bytes + 16, ret - 16, json_err);
+ 	if (!val) {
+ 	eparse:
+ 		vpn_progress(vpninfo, PRG_ERR,
